@@ -10,6 +10,8 @@ A working cloud SOC in miniature. AWS security logs flow into Splunk, where I wr
 4. The Splunk Add-on for AWS reads the queue, downloads the log file, and indexes it.
 5. Splunk searches run against the events.
 
+![Data flow](screenshots/week1-data-flow.png)
+
 ## Tools
 
 - AWS: CloudTrail, S3, SQS, IAM
