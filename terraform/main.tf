@@ -222,8 +222,11 @@ data "aws_iam_policy_document" "splunk" {
   }
 
   statement {
-    sid       = "ReadTheLogFiles"
-    actions   = ["s3:GetObject"]
+    sid = "ReadTheLogFiles"
+    actions = [
+      "s3:GetObject",
+      "s3:GetObjectVersion", # needed because the bucket has versioning on
+    ]
     resources = ["${aws_s3_bucket.logs.arn}/*"]
   }
 
