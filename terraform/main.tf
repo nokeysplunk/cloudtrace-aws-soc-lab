@@ -1,6 +1,7 @@
 # CloudTrace - log pipeline
 # Builds: log bucket -> CloudTrail trail -> SQS queues -> read-only user for Splunk
 # The network, test server, and VPC Flow Logs live in network.tf
+# The test data bucket and S3 access logs live in s3-access.tf
 
 terraform {
   required_version = ">= 1.5.0"
@@ -155,6 +156,30 @@ data "aws_iam_policy_document" "logs_bucket" {
       values   = [local.account_id]
     }
   }
+
+  # Week 2B: lets S3 write access logs for the test bucket under s3access/.
+  statement {
+    sid       = "S3ServerAccessLogsWrite"
+    actions   = ["s3:PutObject"]
+    resources = ["${aws_s3_bucket.logs.arn}/s3access/*"]
+
+    principals {
+      type        = "Service"
+      identifiers = ["logging.s3.amazonaws.com"]
+    }
+
+    condition {
+      test     = "ArnLike"
+      variable = "aws:SourceArn"
+      values   = [aws_s3_bucket.patient_exports.arn]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:SourceAccount"
+      values   = [local.account_id]
+    }
+  }
 }
 
 resource "aws_s3_bucket_policy" "logs" {
@@ -241,9 +266,18 @@ resource "aws_s3_bucket_notification" "logs" {
     filter_prefix = "vpcflow/"
   }
 
+  # Week 2B: S3 access log files go to a third queue (defined in s3-access.tf).
+  queue {
+    id            = "s3access-to-sqs"
+    queue_arn     = aws_sqs_queue.s3access.arn
+    events        = ["s3:ObjectCreated:*"]
+    filter_prefix = "s3access/"
+  }
+
   depends_on = [
     aws_sqs_queue_policy.cloudtrail,
     aws_sqs_queue_policy.vpcflow,
+    aws_sqs_queue_policy.s3access,
   ]
 }
 
@@ -271,6 +305,8 @@ data "aws_iam_policy_document" "splunk" {
       aws_sqs_queue.cloudtrail_dlq.arn,
       aws_sqs_queue.vpcflow.arn,
       aws_sqs_queue.vpcflow_dlq.arn,
+      aws_sqs_queue.s3access.arn,
+      aws_sqs_queue.s3access_dlq.arn,
     ]
   }
 
