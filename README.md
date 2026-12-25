@@ -41,7 +41,17 @@ A working cloud SOC in miniature. AWS security logs flow into Splunk, where I wr
 
 **Recovery:** Rejected messages had moved to the dead-letter queue. I redrove them to the main queue and recovered every event.
 
-## Next
+**Problem 2:** IAM activity was missing from Splunk. A search for `eventSource=iam.amazonaws.com` returned zero events over seven days.
+
+**Cause:** IAM is a global service, and AWS records its events in us-east-1. My trail was single-Region in us-east-2, so it never received them.
+
+**Fix:** Changed the trail to multi-Region in Terraform and applied it. Confirmed with a test call (`GetUser`) that appeared in Splunk within 15 minutes.
+
+**Problem 3:** VPC Flow Log events were collected but did not appear in the `aws_vpcflow` index.
+
+**Cause:** The input's Index field was left on `default`, so events were filed in the main index.
+
+**Fix:** Pointed the input at `aws_vpcflow`. Lesson: after creating any input, check the Index column on the Inputs page. ## Next
 
 - Week 2: VPC Flow Logs, S3 access logs, and a SOC dashboard
 - Week 3: Eight detections mapped to MITRE ATT&CK
