@@ -1,0 +1,1 @@
+index=aws_cloudtrail | stats count by userIdentity.arn | sort -count

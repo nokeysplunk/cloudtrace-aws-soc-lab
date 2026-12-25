@@ -1,0 +1,1 @@
+index=aws_vpcflow action=blocked | top limit=10 src_ip

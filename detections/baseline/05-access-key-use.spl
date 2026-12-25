@@ -1,0 +1,1 @@
+index=aws_cloudtrail userIdentity.accessKeyId=* | stats count by userIdentity.userName, userIdentity.accessKeyId | sort -count

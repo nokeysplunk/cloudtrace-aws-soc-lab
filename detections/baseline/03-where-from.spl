@@ -1,0 +1,1 @@
+index=aws_cloudtrail | iplocation sourceIPAddress | stats count by Country | sort -count
