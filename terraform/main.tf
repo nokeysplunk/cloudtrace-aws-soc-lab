@@ -1,5 +1,6 @@
-# CloudTrace - Week 1 log pipeline
-# Builds: log bucket -> CloudTrail trail -> SQS queue -> read-only user for Splunk
+# CloudTrace - log pipeline
+# Builds: log bucket -> CloudTrail trail -> SQS queues -> read-only user for Splunk
+# The network, test server, and VPC Flow Logs live in network.tf
 
 terraform {
   required_version = ">= 1.5.0"
@@ -8,6 +9,10 @@ terraform {
     aws = {
       source  = "hashicorp/aws"
       version = ">= 5.0"
+    }
+    http = {
+      source  = "hashicorp/http"
+      version = ">= 3.0"
     }
   }
 }
@@ -109,6 +114,47 @@ data "aws_iam_policy_document" "logs_bucket" {
       values   = ["bucket-owner-full-control"]
     }
   }
+
+  # Week 2: lets the VPC Flow Logs service write under the vpcflow/ prefix.
+  statement {
+    sid       = "AWSLogDeliveryAclCheck"
+    actions   = ["s3:GetBucketAcl"]
+    resources = [aws_s3_bucket.logs.arn]
+
+    principals {
+      type        = "Service"
+      identifiers = ["delivery.logs.amazonaws.com"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:SourceAccount"
+      values   = [local.account_id]
+    }
+  }
+
+  statement {
+    sid       = "AWSLogDeliveryWrite"
+    actions   = ["s3:PutObject"]
+    resources = ["${aws_s3_bucket.logs.arn}/vpcflow/AWSLogs/${local.account_id}/*"]
+
+    principals {
+      type        = "Service"
+      identifiers = ["delivery.logs.amazonaws.com"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "s3:x-amz-acl"
+      values   = ["bucket-owner-full-control"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:SourceAccount"
+      values   = [local.account_id]
+    }
+  }
 }
 
 resource "aws_s3_bucket_policy" "logs" {
@@ -187,7 +233,18 @@ resource "aws_s3_bucket_notification" "logs" {
     filter_prefix = "AWSLogs/"
   }
 
-  depends_on = [aws_sqs_queue_policy.cloudtrail]
+  # Week 2: flow log files go to their own queue (defined in network.tf).
+  queue {
+    id            = "vpcflow-to-sqs"
+    queue_arn     = aws_sqs_queue.vpcflow.arn
+    events        = ["s3:ObjectCreated:*"]
+    filter_prefix = "vpcflow/"
+  }
+
+  depends_on = [
+    aws_sqs_queue_policy.cloudtrail,
+    aws_sqs_queue_policy.vpcflow,
+  ]
 }
 
 # ---------------------------------------------------------------------------
@@ -212,6 +269,8 @@ data "aws_iam_policy_document" "splunk" {
     resources = [
       aws_sqs_queue.cloudtrail.arn,
       aws_sqs_queue.cloudtrail_dlq.arn,
+      aws_sqs_queue.vpcflow.arn,
+      aws_sqs_queue.vpcflow_dlq.arn,
     ]
   }
 
