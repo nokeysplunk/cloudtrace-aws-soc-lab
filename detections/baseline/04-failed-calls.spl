@@ -1,1 +1,1 @@
-index=aws_cloudtrail errorCode=* | stats count by errorCode, eventName | sort -count
+index=aws_cloudtrail errorCode=* errorCode!=success | stats count by errorCode, eventName | sort -count
