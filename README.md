@@ -29,7 +29,23 @@ A working cloud SOC in miniature. AWS security logs flow into Splunk, where I wr
 
 ![First Splunk search](screenshots/week1-first-splunk-search.png)
 
+## Week 2: More log sources and a SOC dashboard (complete)
+
+- Added two more log sources with Terraform: VPC Flow Logs from a test server and S3 access logs from a bucket of fake patient data. Each source has its own SQS queue and Splunk input.
+- Wrote six baseline SPL queries to learn what normal looks like: top API calls, active identities, source countries, failed calls, access key use, and blocked network traffic.
+- Built a six-panel SOC dashboard in Splunk and saved its source in `dashboards/`.
+- Added a GitHub Actions workflow that checks Terraform formatting and validity on every push.
+
+![SOC dashboard](screenshots/week2-soc-dashboard.png)
+
+Within hours of going online, the test server was probed hundreds of times by internet scanners. The firewall rule allowing only my own IP blocked every one.
+
+![Allowed vs blocked traffic](screenshots/week2-vpcflow-allowed-blocked.png)
+
+![Passing Terraform checks](screenshots/week2-github-actions-passing.png) 
+
 ## Troubleshooting log
+
 
 **Problem:** CloudTrail delivered 55 log files to S3, but Splunk showed zero events.
 
@@ -51,8 +67,9 @@ A working cloud SOC in miniature. AWS security logs flow into Splunk, where I wr
 
 **Cause:** The input's Index field was left on `default`, so events were filed in the main index.
 
-**Fix:** Pointed the input at `aws_vpcflow`. Lesson: after creating any input, check the Index column on the Inputs page. ## Next
+**Fix:** Pointed the input at `aws_vpcflow`. Lesson: after creating any input, check the Index column on the Inputs page. 
 
-- Week 2: VPC Flow Logs, S3 access logs, and a SOC dashboard
+## Next
+
 - Week 3: Eight detections mapped to MITRE ATT&CK
 - Week 4: Incident reports, automated response, AI-assisted triage
